@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RF Signal Classifier Demo</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            padding: 40px;
+            max-width: 900px;
+            width: 100%;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        .title {
+            font-size: 2.5rem;
+            color: #333;
+            margin-bottom: 10px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .subtitle {
+            color: #666;
+            font-size: 1.1rem;
+        }
+
+        .demo-section {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 40px;
+            margin-bottom: 40px;
+        }
+
+        .input-panel, .results-panel {
+            background: #f8f9ff;
+            border-radius: 15px;
+            padding: 30px;
+            border: 1px solid #e0e6ed;
+        }
+
+        .panel-title {
+            font-size: 1.3rem;
+            color: #333;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        .input-label {
+            display: block;
+            font-weight: 600;
+            color: #555;
+            margin-bottom: 8px;
+            font-size: 0.95rem;
+        }
+
+        .input-field {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid #e0e6ed;
+            border-radius: 10px;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+            background: white;
+        }
+
+        .input-field:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .preset-buttons {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .preset-btn {
+            padding: 8px 16px;
+            border: 2px solid #667eea;
+            background: white;
+            color: #667eea;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: all 0.3s ease;
+            font-weight: 500;
+        }
+
+        .preset-btn:hover {
+            background: #667eea;
+            color: white;
+            transform: translateY(-2px);
+        }
+
+        .classify-btn {
+            width: 100%;
+            padding: 16px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-top: 10px;
+        }
+
+        .classify-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(102, 126, 234, 0.3);
+        }
+
+        .classify-btn:active {
+            transform: translateY(0);
+        }
+
+        .result-card {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+            border-left: 5px solid #ddd;
+            transition: all 0.3s ease;
+        }
+
+        .result-card.jamming {
+            border-left-color: #ff6b6b;
+            background: linear-gradient(135deg, #fff5f5, #ffffff);
+        }
+
+        .result-card.normal {
+            border-left-color: #51cf66;
+            background: linear-gradient(135deg, #f3fff3, #ffffff);
+        }
+
+        .result-classification {
+            font-size: 1.4rem;
+            font-weight: 700;
+            margin-bottom: 10px;
+        }
+
+        .result-classification.jamming {
+            color: #ff6b6b;
+        }
+
+        .result-classification.normal {
+            color: #51cf66;
+        }
+
+        .confidence-bar {
+            background: #e9ecef;
+            border-radius: 10px;
+            height: 20px;
+            margin: 10px 0;
+            overflow: hidden;
+        }
+
+        .confidence-fill {
+            height: 100%;
+            border-radius: 10px;
+            transition: all 0.5s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: white;
+        }
+
+        .confidence-fill.jamming {
+            background: linear-gradient(90deg, #ff6b6b, #ff8787);
+        }
+
+        .confidence-fill.normal {
+            background: linear-gradient(90deg, #51cf66, #69db7c);
+        }
+
+        .rules-explanation {
+            background: #f8f9ff;
+            border-radius: 12px;
+            padding: 20px;
+            margin-top: 20px;
+            font-size: 0.9rem;
+            line-height: 1.6;
+        }
+
+        .rules-title {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .history-section {
+            margin-top: 40px;
+            padding-top: 30px;
+            border-top: 2px solid #e0e6ed;
+        }
+
+        .history-item {
+            background: white;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.9rem;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
+        }
+
+        .history-inputs {
+            color: #666;
+        }
+
+        .history-result {
+            font-weight: 600;
+            padding: 5px 12px;
+            border-radius: 15px;
+            font-size: 0.8rem;
+        }
+
+        .history-result.jamming {
+            background: #ffe0e0;
+            color: #d63031;
+        }
+
+        .history-result.normal {
+            background: #e0ffe0;
+            color: #00b894;
+        }
+
+        .icon {
+            width: 20px;
+            height: 20px;
+            display: inline-block;
+        }
+
+        @media (max-width: 768px) {
+            .demo-section {
+                grid-template-columns: 1fr;
+                gap: 30px;
+            }
+            
+            .container {
+                padding: 20px;
+            }
+            
+            .title {
+                font-size: 2rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1 class="title">RF Signal Classifier</h1>
+            <p class="subtitle">Hybrid ML + Rule-Based Jamming Detection System</p>
+        </div>
+
+        <div class="demo-section">
+            <div class="input-panel">
+                <h2 class="panel-title">
+                    <span class="icon">📡</span>
+                    Signal Parameters
+                </h2>
+                
+                <div class="preset-buttons">
+                    <button class="preset-btn" onclick="setPreset('normal')">Normal Signal</button>
+                    <button class="preset-btn" onclick="setPreset('jamming')">Jamming Signal</button>
+                    <button class="preset-btn" onclick="setPreset('borderline')">Borderline Case</button>
+                </div>
+
+                <div class="input-group">
+                    <label class="input-label">RSS (dBm) - Received Signal Strength</label>
+                    <input type="number" id="rss" class="input-field" placeholder="e.g., -25.0" step="0.1" value="-25.0">
+                </div>
+
+                <div class="input-group">
+                    <label class="input-label">RSS Standard Deviation</label>
+                    <input type="number" id="stddev" class="input-field" placeholder="e.g., 2.5" step="0.1" value="2.5">
+                </div>
+
+                <div class="input-group">
+                    <label class="input-label">Noise Floor (dBm)</label>
+                    <input type="number" id="noise" class="input-field" placeholder="e.g., -30.0" step="0.1" value="-30.0">
+                </div>
+
+                <button class="classify-btn" onclick="classifySignal()">
+                    🔍 Classify Signal
+                </button>
+            </div>
+
+            <div class="results-panel">
+                <h2 class="panel-title">
+                    <span class="icon">📊</span>
+                    Classification Results
+                </h2>
+                
+                <div id="results">
+                    <div class="result-card">
+                        <div style="text-align: center; color: #999; padding: 40px 0;">
+                            <div style="font-size: 3rem; margin-bottom: 10px;">🎯</div>
+                            <div>Click "Classify Signal" to see results</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="rules-explanation">
+                    <div class="rules-title">🧠 How it Works:</div>
+                    <div>
+                        <strong>Rule-Based Detection:</strong><br>
+                        • Jamming: RSS in [-30, -20] dBm + Low StdDev (&lt;3.0)<br>
+                        • Normal: High StdDev (&gt;5.0) OR RSS outside jamming range<br><br>
+                        
+                        <strong>Hybrid Approach:</strong><br>
+                        Uses rule-based logic when confident (&gt;70%), otherwise applies ML model for complex cases.
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="history-section">
+            <h3 style="margin-bottom: 20px; color: #333;">📈 Classification History</h3>
+            <div id="history"></div>
+        </div>
+    </div>
+
+    <script>
+        // RF Classifier Implementation
+        class RFClassifier {
+            constructor() {
+                // Simplified rules based on the Python code
+                this.rules = {
+                    rss_jamming_range: [-30.0, -20.0],
+                    stddev_threshold: 3.0,
+                    noise_jamming_range: [-32.0, -28.0],
+                    normal_stddev_min: 5.0
+                };
+            }
+
+            applyRules(rss, stddev, noise) {
+                // Rule-based classification logic
+                const jamming_rule1 = (rss >= this.rules.rss_jamming_range[0] && 
+                                     rss <= this.rules.rss_jamming_range[1] &&
+                                     stddev <= this.rules.stddev_threshold);
+                
+                const jamming_rule2 = (noise >= this.rules.noise_jamming_range[0] &&
+                                     noise <= this.rules.noise_jamming_range[1]);
+                
+                const normal_rule1 = (stddev >= this.rules.normal_stddev_min);
+                const normal_rule2 = (rss < this.rules.rss_jamming_range[0] || 
+                                    rss > this.rules.rss_jamming_range[1]);
+
+                const rule_jamming = jamming_rule1 || jamming_rule2;
+                const rule_normal = normal_rule1 || normal_rule2;
+
+                // Rule confidence
+                let rule_confidence;
+                let rule_prediction;
+                
+                if (rule_jamming && !rule_normal) {
+                    rule_confidence = 0.85;
+                    rule_prediction = 1;
+                } else if (rule_normal && !rule_jamming) {
+                    rule_confidence = 0.80;
+                    rule_prediction = 0;
+                } else {
+                    rule_confidence = 0.30;
+                    rule_prediction = 0;
+                }
+
+                return { prediction: rule_prediction, confidence: rule_confidence };
+            }
+
+            // Simplified ML simulation
+            simulateML(rss, stddev, noise) {
+                // Simulate ML model behavior based on patterns from training data
+                let ml_score = 0;
+                
+                // RSS contribution
+                if (rss >= -30 && rss <= -20) ml_score += 0.3;
+                else if (rss < -35 || rss > -15) ml_score -= 0.2;
+                
+                // StdDev contribution (most important feature)
+                if (stddev < 2) ml_score += 0.4;
+                else if (stddev > 8) ml_score -= 0.3;
+                else if (stddev < 4) ml_score += 0.2;
+                
+                // Noise contribution
+                if (noise >= -32 && noise <= -28) ml_score += 0.2;
+                else if (noise < -35) ml_score -= 0.1;
+                
+                // Convert to probability
+                const ml_prob = Math.max(0.1, Math.min(0.9, 0.5 + ml_score));
+                const ml_prediction = ml_prob > 0.5 ? 1 : 0;
+                const ml_confidence = ml_prediction === 1 ? ml_prob : (1 - ml_prob);
+                
+                return { prediction: ml_prediction, confidence: ml_confidence };
+            }
+
+            predict(rss, stddev, noise) {
+                // Get rule-based prediction
+                const ruleResult = this.applyRules(rss, stddev, noise);
+                
+                // Get ML prediction
+                const mlResult = this.simulateML(rss, stddev, noise);
+                
+                // Hybrid decision: use rules when confident, otherwise ML
+                let final_prediction, final_confidence, method;
+                
+                if (ruleResult.confidence > 0.7) {
+                    final_prediction = ruleResult.prediction;
+                    final_confidence = ruleResult.confidence;
+                    method = "Rule-based";
+                } else {
+                    final_prediction = mlResult.prediction;
+                    final_confidence = mlResult.confidence;
+                    method = "ML Model";
+                }
+                
+                return {
+                    prediction: final_prediction,
+                    confidence: final_confidence,
+                    method: method,
+                    ruleConfidence: ruleResult.confidence,
+                    mlConfidence: mlResult.confidence
+                };
+            }
+        }
+
+        // Initialize classifier
+        const classifier = new RFClassifier();
+        let history = [];
+
+        // Preset configurations
+        function setPreset(type) {
+            const presets = {
+                normal: { rss: -20.0, stddev: 8.5, noise: -33.0 },
+                jamming: { rss: -25.0, stddev: 1.8, noise: -30.0 },
+                borderline: { rss: -22.0, stddev: 4.2, noise: -31.5 }
+            };
+            
+            const preset = presets[type];
+            document.getElementById('rss').value = preset.rss;
+            document.getElementById('stddev').value = preset.stddev;
+            document.getElementById('noise').value = preset.noise;
+            
+            // Auto-classify after setting preset
+            setTimeout(classifySignal, 300);
+        }
+
+        // Main classification function
+        function classifySignal() {
+            const rss = parseFloat(document.getElementById('rss').value);
+            const stddev = parseFloat(document.getElementById('stddev').value);
+            const noise = parseFloat(document.getElementById('noise').value);
+            
+            if (isNaN(rss) || isNaN(stddev) || isNaN(noise)) {
+                alert('Please enter valid numbers for all parameters');
+                return;
+            }
+            
+            // Classify signal
+            const result = classifier.predict(rss, stddev, noise);
+            
+            // Display results
+            displayResults(result, rss, stddev, noise);
+            
+            // Add to history
+            addToHistory(rss, stddev, noise, result);
+        }
+
+        function displayResults(result, rss, stddev, noise) {
+            const classification = result.prediction === 1 ? 'jamming' : 'normal';
+            const classLabel = result.prediction === 1 ? 'JAMMING DETECTED' : 'NORMAL SIGNAL';
+            const confidence = (result.confidence * 100).toFixed(1);
+            
+            const resultsHTML = `
+                <div class="result-card ${classification}">
+                    <div class="result-classification ${classification}">
+                        ${result.prediction === 1 ? '🚨' : '✅'} ${classLabel}
+                    </div>
+                    
+                    <div style="margin-bottom: 15px;">
+                        <strong>Confidence:</strong> ${confidence}%
+                    </div>
+                    
+                    <div class="confidence-bar">
+                        <div class="confidence-fill ${classification}" style="width: ${confidence}%">
+                            ${confidence}%
+                        </div>
+                    </div>
+                    
+                    <div style="margin-top: 15px; font-size: 0.9rem; color: #666;">
+                        <div><strong>Method:</strong> ${result.method}</div>
+                        <div><strong>Input:</strong> RSS: ${rss} dBm, StdDev: ${stddev}, Noise: ${noise} dBm</div>
+                        <div style="margin-top: 8px;">
+                            <small>Rule Confidence: ${(result.ruleConfidence * 100).toFixed(1)}% | 
+                            ML Confidence: ${(result.mlConfidence * 100).toFixed(1)}%</small>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            document.getElementById('results').innerHTML = resultsHTML;
+        }
+
+        function addToHistory(rss, stddev, noise, result) {
+            const classification = result.prediction === 1 ? 'jamming' : 'normal';
+            const classLabel = result.prediction === 1 ? 'JAMMING' : 'NORMAL';
+            const confidence = (result.confidence * 100).toFixed(1);
+            
+            const historyItem = {
+                rss, stddev, noise, classification, classLabel, confidence, method: result.method
+            };
+            
+            history.unshift(historyItem);
+            if (history.length > 10) history.pop(); // Keep only last 10
+            
+            updateHistoryDisplay();
+        }
+
+        function updateHistoryDisplay() {
+            const historyHTML = history.map(item => `
+                <div class="history-item">
+                    <div class="history-inputs">
+                        RSS: ${item.rss}, StdDev: ${item.stddev}, Noise: ${item.noise} | ${item.method}
+                    </div>
+                    <div class="history-result ${item.classification}">
+                        ${item.classLabel} (${item.confidence}%)
+                    </div>
+                </div>
+            `).join('');
+            
+            document.getElementById('history').innerHTML = historyHTML || 
+                '<div style="text-align: center; color: #999; padding: 20px;">No classifications yet</div>';
+        }
+
+        // Initialize with a default example
+        window.onload = function() {
+            setPreset('borderline');
+        };
+    </script>
+</body>
+</html>

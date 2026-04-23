@@ -1,0 +1,62 @@
+Height Above Takeoff (feet)                                               ║
+    ║ 2: Height Above Ground at Drone Location (feet)                              ║
+    ║ 3: Ground Elevation at Drone Location (feet)                                 ║
+    ║ 4: Ground Elevation at Drone Location (feet)                                 ║
+    ║ 5: Altitude Above Sea Level (feet)                                           ║
+    ║ 6: Height Sonar (feet)                                                       ║
+    ║ 7: Speed (mph)                                                               ║
+    ║ 8: Distance (feet)                                                           ║
+    ║ 9: Mileage (feet)                                                            ║
+    ║ 10: Satellites                                                               ║
+    ║ 11: GPS Level                                                                ║
+    ║ 12: Voltage (V)                                                              ║
+    ║ 13: Max Altitude (feet)                                                      ║
+    ║ 14: Max Ascent (feet)                                                        ║
+    ║ 15: Max Speed (mph)                                                          ║
+    ║ 16: Max Distance (feet)                                                      ║
+    ║ 17: X Speed (mph)                                                            ║
+    ║ 18: Y Speed (mph)                                                            ║
+    ║ 19: Z Speed (mph)                                                            ║
+    ║ 20: Compass Heading (degrees)                                                ║
+    ║ 21: Pitch (degrees)                                                          ║
+    ║ 22: Roll (degrees)                                                           ║
+    ║ 23: RC Elevator                                                              ║
+    ║ 24: RC Aileron                                                               ║
+    ║ 25: RC Throttle                                                              ║
+    ║ 26: RC Rudder                                                                ║
+    ║ 27: RC Elevator (percent)                                                    ║
+    ║ 28: RC Aileron (percent)                                                     ║
+    ║ 29: RC Throttle (percent)                                                    ║
+    ║ 30: RC Rudder (percent)                                                      ║
+    ║ 31: Gimbal Heading (degrees)                                                 ║
+    ║ 32: Gimbal Pitch (degrees)                                                   ║
+    ║ 33: Gimbal Roll (degrees)                                                    ║
+    ║ 34: Battery Percent                                                          ║
+    ║ 35: Voltage Cell 1                                                           ║
+    ║ 36: Voltage Cell 2                                                           ║
+    ║ 37: Voltage Cell 3                                                           ║
+    ║ 38: Voltage Cell 4                                                           ║
+    ║ 39: Voltage Cell 5                                                           ║
+    ║ 40: Voltage Cell 6                                                           ║
+    ║ 41: Current (A)                                                              ║
+    ║ 42: Battery Temperature (F)                                                  ║
+    ║ 43: Altitude (feet)                                                          ║
+    ║ 44: Ascent (feet)                                                            ║
+    ║ 45: Flyc State Raw                                                           ║
+    ║ 46: Back to Main Menu                                                        ║
+    ║ 0: Exit DroneXtract                                                          ║
+    ╚══════════════════════════════════════════════════════════════════════════════╝
+
+ ENTER INPUT > 1
+ 292198 ┤                                                                                            ╭──────
+ 262978 ┤                                                                               ╭────────────╯
+ 233759 ┤                                                                  ╭────────────╯
+ 204539 ┤                                                     ╭────────────╯
+ 175319 ┤                                       ╭─────────────╯
+ 146099 ┤                          ╭────────────╯
+ 116879 ┤             ╭────────────╯
+  87659 ┤  ╭──────────╯
+  58440 ┤ ╭╯
+  29220 ┤╭╯
+      0 ┼╯
+                                             Height Above Takeoff (feet)

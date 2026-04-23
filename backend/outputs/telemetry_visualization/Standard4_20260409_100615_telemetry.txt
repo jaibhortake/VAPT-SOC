@@ -1,0 +1,9 @@
+Battery Temperature (F)                                                  ║
+    ║ 43: Altitude (feet)                                                          ║
+    ║ 44: Ascent (feet)                                                            ║
+    ║ 45: Flyc State Raw                                                           ║
+    ║ 46: Back to Main Menu                                                        ║
+    ║ 0: Exit DroneXtract                                                          ║
+    ╚══════════════════════════════════════════════════════════════════════════════╝
+
+ ENTER INPUT >
