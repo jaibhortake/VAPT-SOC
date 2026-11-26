@@ -1,0 +1,12 @@
+# Windows-only extras (install AFTER requirements.txt on Windows)
+# WiFi scanning (pywifi works on Windows for basic scan)
+pywifi==1.1.12
+
+# comtypes needed by pywifi on Windows
+comtypes==1.4.8
+
+# HackRF Python bindings (needs Windows HackRF USB drivers)
+# pyhackrf==0.2.0  # uncomment if HackRF drivers are installed
+
+# Audio
+PyAudio==0.2.14

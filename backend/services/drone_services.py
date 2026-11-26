@@ -1,9 +1,10 @@
 import os
+import sys
 import datetime
 import subprocess
-import pexpect
 import re
 
+from utils.platform_utils import is_windows
 from utils.file_utils import (
     PARSE_OUTPUT_DIR,
     ANALYZE_OUTPUT_DIR,
@@ -16,7 +17,6 @@ TELEMETRY_INDICATOR_MAP = {
     "Height Above Takeoff (feet)": 1,
     "Height Above Ground at Drone Location (feet)": 2,
     "Ground Elevation at Drone Location (feet)": 3,
-    "Ground Elevation at Drone Location (feet)": 4,
     "Altitude Above Sea Level (feet)": 5,
     "Height Sonar (feet)": 6,
     "Speed (mph)": 7,
@@ -59,170 +59,166 @@ TELEMETRY_INDICATOR_MAP = {
     "Ascent (feet)": 44,
     "Flyc State Raw": 45,
     "Back to Main Menu": 46,
-    "Exit DroneXtract": 0
+    "Exit DroneXtract": 0,
 }
 
 
 def save_upload(file_storage) -> str:
-    filepath = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'uploads', file_storage.filename)
+    uploads_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "uploads")
+    os.makedirs(uploads_dir, exist_ok=True)
+    filepath = os.path.join(uploads_dir, file_storage.filename)
     file_storage.save(filepath)
     return filepath
 
 
 def _dronextract_paths():
-    dronextract_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'DroneXtract')
-    dronextract_path = os.path.join(dronextract_dir, 'dronextract')
+    dronextract_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "DroneXtract")
+    # On Windows look for dronextract.exe, on Linux plain binary
+    binary = "dronextract.exe" if is_windows() else "dronextract"
+    dronextract_path = os.path.join(dronextract_dir, binary)
     return dronextract_dir, dronextract_path
 
 
-def drone_parse(filepath: str):
-    outpath = os.path.join(PARSE_OUTPUT_DIR, os.path.basename(filepath) + str(datetime.datetime.now()) + "_parsed.json")
-    filetype = os.path.splitext(filepath)[1].lower().replace('.', '')
-    filetype_map = {'csv': '1', 'kml': '2', 'gpx': '3'}
+def _dronextract_available() -> bool:
+    _, path = _dronextract_paths()
+    return os.path.isfile(path)
+
+
+def _run_dronextract(inputs: list, timeout: int = 120):
+    """
+    Spawn the dronextract binary and feed it a sequence of line inputs via stdin.
+    Returns (stdout_text, stderr_text, returncode).
+    Works on both Windows and Linux — no PTY / pexpect dependency.
+    """
     dronextract_dir, dronextract_path = _dronextract_paths()
 
-    child = pexpect.spawn(
-        dronextract_path,
-        encoding='utf-8',
-        timeout=120,
+    if not os.path.isfile(dronextract_path):
+        raise FileNotFoundError(
+            f"dronextract binary not found at {dronextract_path}. "
+            "On Windows, compile the Go source: cd backend/DroneXtract && go build -o dronextract.exe"
+        )
+
+    stdin_text = "\n".join(str(i) for i in inputs) + "\n"
+
+    kwargs = dict(
+        input=stdin_text,
+        capture_output=True,
+        text=True,
+        timeout=timeout,
         cwd=dronextract_dir,
-        env=os.environ.copy()
     )
-    idx = child.expect([r'INPUT', pexpect.EOF, pexpect.TIMEOUT], timeout=20)
-    if idx != 0:
-        return None, 'DroneXtract did not prompt as expected'
-    child.sendline('1')
-    idx = child.expect([r'INPUT', pexpect.EOF, pexpect.TIMEOUT], timeout=20)
-    if idx != 0:
-        return None, 'DroneXtract did not prompt for filetype as expected'
-    child.sendline(filetype_map[filetype])
-    idx = child.expect([r'FILE PATH', pexpect.EOF, pexpect.TIMEOUT], timeout=20)
-    if idx != 0:
-        return None, 'DroneXtract did not prompt for file path as expected'
-    child.sendline(filepath)
+    # On Windows avoid creating a console window
+    if is_windows():
+        kwargs["creationflags"] = subprocess.CREATE_NO_WINDOW  # type: ignore[attr-defined]
+
+    result = subprocess.run([dronextract_path], **kwargs)
+    return result.stdout, result.stderr, result.returncode
+
+
+def drone_parse(filepath: str):
+    if not _dronextract_available():
+        return None, _build_instructions()
+
+    outpath = os.path.join(
+        PARSE_OUTPUT_DIR,
+        os.path.basename(filepath) + str(datetime.datetime.now()) + "_parsed.json",
+    )
+    filetype = os.path.splitext(filepath)[1].lower().replace(".", "")
+    filetype_map = {"csv": "1", "kml": "2", "gpx": "3"}
+    ft = filetype_map.get(filetype)
+    if ft is None:
+        return None, f"Unsupported file type: {filetype}"
+
     try:
-        idx = child.expect([r'ENTER INPUT\s*>', pexpect.EOF, pexpect.TIMEOUT], timeout=30)
-        output = child.before
-    except Exception:
-        output = child.before
-    try:
-        child.sendline('0')
-        child.expect(pexpect.EOF, timeout=10)
-    except Exception:
-        pass
-    with open(outpath, 'w') as f:
-        f.write(output)
-    return outpath, None
+        stdout, stderr, rc = _run_dronextract(["1", ft, filepath, "0"])
+        with open(outpath, "w") as f:
+            f.write(stdout)
+        return outpath, None
+    except FileNotFoundError as e:
+        return None, str(e)
+    except subprocess.TimeoutExpired:
+        return None, "DroneXtract timed out"
+    except Exception as e:
+        return None, str(e)
 
 
 def drone_analyze(filepath: str):
-    outpath = os.path.join(ANALYZE_OUTPUT_DIR, os.path.basename(filepath) + str(datetime.datetime.now()) + "_analyze_output.txt")
-    dronextract_dir, dronextract_path = _dronextract_paths()
-    child = pexpect.spawn(
-        dronextract_path,
-        encoding='utf-8',
-        timeout=120,
-        cwd=dronextract_dir,
-        env=os.environ.copy()
+    if not _dronextract_available():
+        return None, _build_instructions()
+
+    outpath = os.path.join(
+        ANALYZE_OUTPUT_DIR,
+        os.path.basename(filepath) + str(datetime.datetime.now()) + "_analyze_output.txt",
     )
-    idx = child.expect([r'INPUT', pexpect.EOF, pexpect.TIMEOUT], timeout=60)
-    if idx != 0:
-        return None, 'DroneXtract did not prompt as expected'
-    child.sendline('4')
-    idx = child.expect([r'FILE PATH', pexpect.EOF, pexpect.TIMEOUT], timeout=60)
-    if idx != 0:
-        return None, 'DroneXtract did not prompt for file path as expected'
-    child.sendline(filepath)
-    idx = child.expect([r'ENTER INPUT\s*>', pexpect.EOF, pexpect.TIMEOUT], timeout=120)
-    output = child.before
     try:
-        child.sendline('0')
-        child.expect(pexpect.EOF, timeout=10)
-    except Exception:
-        pass
-    with open(outpath, 'w') as f:
-        f.write(output)
-    return outpath, None
+        stdout, stderr, rc = _run_dronextract(["4", filepath, "0"])
+        with open(outpath, "w") as f:
+            f.write(stdout)
+        return outpath, None
+    except FileNotFoundError as e:
+        return None, str(e)
+    except subprocess.TimeoutExpired:
+        return None, "DroneXtract timed out"
+    except Exception as e:
+        return None, str(e)
 
 
 def drone_telemetry(filepath: str, mode: str, indicator_name: str | None):
-    import re
-    dronextract_dir, dronextract_path = _dronextract_paths()
-    if mode == 'flight_map':
+    if not _dronextract_available():
+        return None, _build_instructions()
+
+    if mode == "flight_map":
         outdir = PATH_ANALYZE_OUTPUT_DIR
         base = os.path.splitext(os.path.basename(filepath))[0]
-        outpath = os.path.join(outdir, f"{base}_{datetime.datetime.now().strftime('%Y%m%d_%H%M%S')}_flight_map.png")
+        outpath = os.path.join(
+            outdir,
+            f"{base}_{datetime.datetime.now().strftime('%Y%m%d_%H%M%S')}_flight_map.png",
+        )
+        try:
+            stdout, stderr, rc = _run_dronextract(["2", "1", filepath, outpath, "0"])
+            return outpath, None
+        except FileNotFoundError as e:
+            return None, str(e)
+        except subprocess.TimeoutExpired:
+            return None, "DroneXtract timed out"
+        except Exception as e:
+            return None, str(e)
     else:
         outdir = TELEMETRY_OUTPUT_DIR
         base = os.path.splitext(os.path.basename(filepath))[0]
-        outpath = os.path.join(outdir, f"{base}_{datetime.datetime.now().strftime('%Y%m%d_%H%M%S')}_telemetry.txt")
-
-    child = pexpect.spawn(
-        dronextract_path,
-        encoding='utf-8',
-        timeout=120,
-        cwd=dronextract_dir,
-        env=os.environ.copy()
-    )
-    idx = child.expect([r'INPUT', pexpect.EOF, pexpect.TIMEOUT], timeout=30)
-    if idx != 0:
-        return None, 'DroneXtract did not prompt as expected'
-    child.sendline('2')
-    idx = child.expect([r'INPUT', pexpect.EOF, pexpect.TIMEOUT], timeout=30)
-    if idx != 0:
-        return None, 'DroneXtract did not prompt for telemetry mapping as expected'
-    if mode == 'flight_map':
-        child.sendline('1')
-        idx = child.expect([r'FILE PATH', pexpect.EOF, pexpect.TIMEOUT], timeout=30)
-        if idx != 0:
-            return None, 'DroneXtract did not prompt for file path as expected'
-        child.sendline(filepath)
-        idx = child.expect([r'OUTPUT PATH', pexpect.EOF, pexpect.TIMEOUT], timeout=30)
-        if idx != 0:
-            return None, 'DroneXtract did not prompt for output path as expected'
-        child.sendline(outpath)
-        idx = child.expect([r'ENTER INPUT\s*>', pexpect.EOF, pexpect.TIMEOUT], timeout=60)
-        try:
-            child.sendline('0')
-            child.expect(pexpect.EOF, timeout=10)
-        except Exception:
-            pass
-        return outpath, None
-    else:
-        child.sendline('2')
-        idx = child.expect([r'FILE PATH', pexpect.EOF, pexpect.TIMEOUT], timeout=30)
-        if idx != 0:
-            return None, 'DroneXtract did not prompt for file path as expected'
-        child.sendline(filepath)
-        idx = child.expect([r'Select Value to Visualize', pexpect.EOF, pexpect.TIMEOUT], timeout=30)
-        if idx != 0:
-            return None, 'DroneXtract did not prompt for indicator selection as expected'
-            
-        idx = child.expect([r'ENTER INPUT\s*>', pexpect.EOF, pexpect.TIMEOUT], timeout=30)
-        if idx != 0:
-            return None, 'DroneXtract did not prompt for input as expected'
-
+        outpath = os.path.join(
+            outdir,
+            f"{base}_{datetime.datetime.now().strftime('%Y%m%d_%H%M%S')}_telemetry.txt",
+        )
         indicator_num = TELEMETRY_INDICATOR_MAP.get(indicator_name, 1)
-        child.sendline(str(indicator_num))
-        idx = child.expect([r'ENTER INPUT\s*>', pexpect.EOF, pexpect.TIMEOUT], timeout=60)
-        output = child.before + (child.after if idx == 0 else "")
         try:
-            child.sendline('0')
-            child.expect(pexpect.EOF, timeout=10)
-        except Exception:
-            pass
-        output_clean = re.sub(r'\x1b\[[0-9;]*m', '', output)
-        if indicator_name and indicator_name in output_clean:
-            # We want to match the first occurrence of the indicator name, which should be in the graph 
-            # now that we've bypassed the menu.
-            indicator_section = output_clean.split(indicator_name, 1)
-            if len(indicator_section) > 1:
-                output_clean = indicator_name + indicator_section[1]
-        banner_pattern = r"\n\s*_{5,}|Created by Angelina|DJI Drone Digital Forensics Toolkit"
-        split_result = re.split(banner_pattern, output_clean)
-        ascii_graph_section = split_result[0].strip()
-        with open(outpath, 'w') as f:
-            f.write(ascii_graph_section)
-        return outpath, None
+            stdout, stderr, rc = _run_dronextract(["2", "2", filepath, str(indicator_num), "0"])
+            output_clean = re.sub(r"\x1b\[[0-9;]*m", "", stdout)
+            if indicator_name and indicator_name in output_clean:
+                parts = output_clean.split(indicator_name, 1)
+                if len(parts) > 1:
+                    output_clean = indicator_name + parts[1]
+            banner_pattern = r"\n\s*_{5,}|Created by Angelina|DJI Drone Digital Forensics Toolkit"
+            split_result = re.split(banner_pattern, output_clean)
+            ascii_graph_section = split_result[0].strip()
+            with open(outpath, "w") as f:
+                f.write(ascii_graph_section)
+            return outpath, None
+        except FileNotFoundError as e:
+            return None, str(e)
+        except subprocess.TimeoutExpired:
+            return None, "DroneXtract timed out"
+        except Exception as e:
+            return None, str(e)
 
 
+def _build_instructions() -> str:
+    if is_windows():
+        return (
+            "dronextract.exe not found. Build it: "
+            "cd backend\\DroneXtract && go build -o dronextract.exe"
+        )
+    return (
+        "dronextract binary not found. Build it: "
+        "cd backend/DroneXtract && go build -o dronextract"
+    )

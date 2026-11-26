@@ -1,11 +1,19 @@
 import os
+import sys
 import subprocess
+
+from utils.platform_utils import is_windows, check_command_available
 
 running_tx = {}
 running_rx = {}
 
+# Use the same Python interpreter that is running the Flask app
+_PYTHON = sys.executable
+
 
 def list_hackrf_devices():
+    if not check_command_available("hackrf_info"):
+        return []
     output = subprocess.check_output(["hackrf_info"]).decode()
     devices = []
     for block in output.split("Found HackRF")[1:]:
@@ -92,7 +100,7 @@ def hackrf_transmit_audio(serial, frequency):
     
     try:
         # 1. Convert audio to IQ using wbfm.py
-        subprocess.run(["python3", "wbfm.py", audio_file, iq_file], check=True)
+        subprocess.run([_PYTHON, "wbfm.py", audio_file, iq_file], check=True)
         # 2. Repeat IQ file to increase duration (e.g., 50 times)
         repeat_iq_file(iq_file, iq_looped, 50)
         # 3. Transmit the looped IQ file

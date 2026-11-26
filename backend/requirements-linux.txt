@@ -1,0 +1,15 @@
+# Linux-only extras (install AFTER requirements.txt on Linux)
+# D-Bus / NetworkManager integration for WiFi scanning
+pydbus==0.6.0
+
+# Interactive process control used by older drone_services
+pexpect==4.8.0
+
+# HackRF Python bindings
+pyhackrf==0.2.0
+
+# Audio
+PyAudio==0.2.11
+
+# WiFi adapter control (monitor mode etc.)
+pywifi==1.1.12
