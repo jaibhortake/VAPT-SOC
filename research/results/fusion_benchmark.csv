@@ -1,0 +1,9 @@
+comparison_kind,approach,n_trials_scored,tp,fp,tn,fn,precision,recall,f1,accuracy,false_alarm_rate
+conditional,fused,2000,849,22,966,163,0.975,0.839,0.902,0.907,0.022
+conditional,vision_only,1412,483,34,665,230,0.934,0.677,0.785,0.813,0.049
+conditional,rf_only,1227,482,0,595,150,1.0,0.763,0.865,0.878,0.0
+conditional,wifi_only,1171,511,0,574,86,1.0,0.856,0.922,0.927,0.0
+operational,fused,2000,849,22,966,163,0.975,0.839,0.902,0.907,0.022
+operational,vision_only,2000,483,34,954,529,0.934,0.477,0.632,0.719,0.034
+operational,rf_only,2000,482,0,988,530,1.0,0.476,0.645,0.735,0.0
+operational,wifi_only,2000,511,0,988,501,1.0,0.505,0.671,0.75,0.0
